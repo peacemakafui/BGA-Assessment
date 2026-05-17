@@ -1,0 +1,110 @@
+.wallet-container {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 16px;
+  padding: 25px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  margin-bottom: 20px;
+}
+
+.wallet-container h2 {
+  margin: 0 0 20px;
+  font-size: 1.3rem;
+  color: #1a1a2e;
+}
+
+.wallet-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wallet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wallet-field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #555;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.address,
+.key-hidden {
+  font-family: 'TechMono', monospace;
+  font-size: 0.85rem;
+  background: #f3f4f6;
+  padding: 8px 10px;
+  border-radius: 6px;
+  word-break: break-all;
+  color: #1a1a2e;
+}
+
+.key-hidden {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.balance {
+  font-size: 1.4rem;
+  font-weight: bold;
+  color: #667eea;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-copy {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.btn-primary {
+  width: 100%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 14px;
+}
+
+.btn-secondary {
+  background: #e5e7eb;
+  color: #374151;
+  width: 100%;
+}
+
+.btn-copy {
+  background: #e0e7ff;
+  color: #4338ca;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled),
+.btn-copy:hover {
+  opacity: 0.85;
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.error-message {
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: #fee2e2;
+  color: #991b1b;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}

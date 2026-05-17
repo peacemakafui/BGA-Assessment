@@ -13,19 +13,14 @@ const generateWallet = (req, res) => {
       namedCurve: 'secp256k1',
     });
 
-    // Export public key in DER format, then convert to hex for use as address
-    const publicKeyDER = publicKey.export({
-      type: 'spki',
-      format: 'der',
-    });
+    // Export public key as SPKI DER hex — used as the wallet address everywhere
+    const publicKeyDER = publicKey.export({ type: 'spki', format: 'der' });
     const publicKeyHex = publicKeyDER.toString('hex');
 
-    // Export private key in PKCS8 format, convert to hex
-    const privateKeyDER = privateKey.export({
-      type: 'pkcs8',
-      format: 'der',
-    });
-    const privateKeyHex = privateKeyDER.toString('hex');
+    // Export private key as raw 32-byte hex via JWK so the browser can use it
+    // with elliptic (which expects the raw scalar, not PKCS8 DER)
+    const jwk = privateKey.export({ format: 'jwk' });
+    const privateKeyHex = Buffer.from(jwk.d, 'base64url').toString('hex');
 
     logger.info(`Generated new wallet: ${publicKeyHex.substring(0, 16)}...`);
 

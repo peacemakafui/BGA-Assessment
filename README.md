@@ -221,9 +221,22 @@ Added a complete wallet and transaction signing system using EC cryptography (se
 - ✅ `Transaction.isValid()` — validates signatures using reconstructed public keys; **removed demo bypass** (`return true` for unsigned transactions)
 - ✅ `Blockchain.addTransaction()` — rejects any unsigned or invalid-signature transaction
 
+**Frontend**
+- ✅ `src/components/Wallet.js` — new React component for wallet management
+  - Calls `/api/wallets` to generate keypairs
+  - Displays public key (wallet address) and live balance
+  - Stores private key in local component state only (never sent to server)
+- ✅ `src/components/Wallet.css` — styled wallet UI with gradient and responsive layout
+- ✅ Updated `TransactionForm.js` — signs transactions client-side before submission
 
+**Security Notes**
+- Private keys never leave the client
+- Transaction signatures validated on every add and mine
+- Reward transactions (mining) bypass signature requirement (fromAddress = null)
 
 ---
+
+
 
 ## Troubleshooting
 
