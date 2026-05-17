@@ -136,8 +136,10 @@ All API responses share a common envelope:
 
 **POST `/api/transactions` body:**
 ```json
-{ "fromAddress": "address1", "toAddress": "address2", "amount": 100 }
+{ "fromAddress": "address1", "toAddress": "address2", "amount": 100, "signature": "<signedHash>"  }
 ```
+
+> **Note:** `signature` must be included and valid. Sign transactions client-side with your private key before submitting.
 
 ### Mining
 
@@ -149,6 +151,12 @@ All API responses share a common envelope:
 ```json
 { "miningRewardAddress": "miner1" }
 ```
+
+### Wallets
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/wallets` | Generate a new EC key pair (secp256k1); returns `{ publicKey, privateKey }` in hex format |
 
 ### Balance
 
@@ -190,12 +198,30 @@ The React app is organised into distinct concerns:
 - `dotenv` — environment variable loading
 - `express-rate-limit` — API rate limiting
 - `cors` — CORS policy middleware
-- Node.js built-in `crypto` — SHA-256 hashing
+- Node.js built-in `crypto` — SHA-256 hashing, EC key pair generation (secp256k1), digital signatures
 
 ### Frontend
 - React 18
 - Axios (with interceptors)
 - CSS3 (glassmorphism, gradients, animations)
+
+---
+
+## Changes
+
+### Task 1 — Cryptographic Wallet System
+
+Added a complete wallet and transaction signing system using EC cryptography (secp256k1):
+
+**Backend**
+- ✅ `POST /api/wallets` endpoint — generates EC key pairs in secp256k1 curve; returns public + private keys as hex
+- ✅ `routes/wallet.routes.js` — new route file following the existing patterns
+- ✅ `controllers/wallet.controller.js` — wallet generation logic with proper error handling and logging
+- ✅ `Transaction.signTransaction(privateKey)` — implements ECDSA signing of transaction hashes
+- ✅ `Transaction.isValid()` — validates signatures using reconstructed public keys; **removed demo bypass** (`return true` for unsigned transactions)
+- ✅ `Blockchain.addTransaction()` — rejects any unsigned or invalid-signature transaction
+
+
 
 ---
 

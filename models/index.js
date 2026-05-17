@@ -8,20 +8,10 @@ const blockchain = new Blockchain(
 );
 
 const seedDemoData = () => {
-  if (!config.demoData.enabled) {
-    return;
-  }
-
-  for (const { from, to, amount } of config.demoData.transactions) {
-    blockchain.addTransaction(new Transaction(from, to, amount));
-  }
-
-  if (blockchain.pendingTransactions.length > 0) {
-    blockchain.minePendingTransactions(config.blockchain.initialMinerAddress);
-    logger.info('Seeded demo blockchain data');
-  }
+  // Demo data conflicts with cryptographic signature requirements
+  // Users should generate wallets and transactions manually
+  logger.info('Demo data disabled — start with empty blockchain');
 };
-
 seedDemoData();
 
 module.exports = {

@@ -57,36 +57,54 @@ class Transaction {
   }
 
   signTransaction(signingKey) {
-    if (signingKey.getPublic('hex') !== this.fromAddress) {
+    /**
+     * Sign a transaction with a private key
+     * signingKey should be a crypto.KeyObject of type 'private'
+     */
+    const publicKeyDER = signingKey.publicKey.export({
+      type: 'spki',
+      format: 'der',
+    });
+    const publicKeyHex = publicKeyDER.toString('hex');
+
+    if (publicKeyHex !== this.fromAddress) {
       throw new Error('You cannot sign transactions for other wallets!');
     }
 
     const hashTx = this.calculateHash();
-    const sig = signingKey.sign(hashTx, 'base64');
-    this.signature = sig.toDER('hex');
+    this.signature = crypto.sign(
+      'sha256',
+      Buffer.from(hashTx, 'hex'),
+      signingKey
+    ).toString('hex');
   }
 
   isValid() {
+    // Reward transactions (mining) don't need signatures
     if (this.fromAddress === null) return true;
 
+    // Transaction MUST have a signature
     if (!this.signature || this.signature.length === 0) {
-      return true;
+      return false; // Changed from `return true` — CRITICAL FIX
     }
 
     try {
+      // Reconstruct public key from fromAddress hex
+      const publicKeyDER = Buffer.from(this.fromAddress, 'hex');
       const publicKey = crypto.createPublicKey({
-        key: Buffer.from(this.fromAddress, 'hex'),
+        key: publicKeyDER,
         format: 'der',
         type: 'spki',
       });
 
+      // Verify signature
       return crypto.verify(
-        null,
-        Buffer.from(this.calculateHash()),
+        'sha256',
+        Buffer.from(this.calculateHash(), 'hex'),
         publicKey,
         Buffer.from(this.signature, 'hex')
       );
-    } catch {
+    } catch (err) {
       return false;
     }
   }
