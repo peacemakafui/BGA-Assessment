@@ -221,14 +221,14 @@ Added a complete wallet and transaction signing system using EC cryptography (se
 
 **Frontend**
 - ✅ `src/components/Wallet.js` + `src/components/Wallet.css` — new component that calls `POST /api/wallets`, displays the public key address and live balance, and stores the private key in local component state only (never sent to server)
-- ✅ `src/utils/cryptoUtils.js` — **rewritten** from Web Crypto API (P-256, incompatible with secp256k1) to use the `elliptic` library; `signTransaction` now accepts a `timestamp` parameter, double-hashes the transaction data to match Node's `crypto.verify` behaviour, and returns a DER-encoded ECDSA signature
+- ✅ `src/utils/cryptoUtils.js` — used the `elliptic` library; `signTransaction` now accepts a `timestamp` parameter, double-hashes the transaction data to match Node's `crypto.verify` behaviour, and returns a DER-encoded ECDSA signature
 - ✅ `src/components/TransactionForm.js` — updated to accept a `wallet` prop; fixes `timestamp = Date.now()` before signing so both client hash and server hash use the same value; passes `signature` and `timestamp` to `addTransaction`
 - ✅ `src/api/blockchain.api.js` — `addTransaction` now includes `signature` and `timestamp` in the POST body; `generateWallet` added
 - ✅ `src/App.js` — added wallet state, renders `<Wallet onWalletSelect={setWallet} />`, and passes `wallet` prop down to `TransactionForm`
 - ✅ `controllers/transaction.controller.js` — reads `signature` and `timestamp` from `req.body`; validates that a signature is present; sets both on the `Transaction` instance before calling `blockchain.addTransaction()`
 
 **New dependency**
-- `elliptic` — pure-JS secp256k1 implementation used for client-side transaction signing; required because the Web Crypto API does not support the secp256k1 curve
+- `elliptic` — pure-JS secp256k1 implementation used for client-side transaction signing;
 
 **Security notes**
 - Private keys never leave the client
