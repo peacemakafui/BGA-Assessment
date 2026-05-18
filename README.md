@@ -214,29 +214,95 @@ The React app is organised into distinct concerns:
 Added a complete wallet and transaction signing system using EC cryptography (secp256k1):
 
 **Backend**
-- ✅ `POST /api/wallets` endpoint — generates EC key pairs in secp256k1 curve; returns public + private keys as hex
-- ✅ `routes/wallet.routes.js` — new route file following the existing patterns
-- ✅ `controllers/wallet.controller.js` — wallet generation logic with proper error handling and logging
-- ✅ `Transaction.signTransaction(privateKey)` — implements ECDSA signing of transaction hashes
-- ✅ `Transaction.isValid()` — validates signatures using reconstructed public keys; **removed demo bypass** (`return true` for unsigned transactions)
-- ✅ `Blockchain.addTransaction()` — rejects any unsigned or invalid-signature transaction
+- ✅ `POST /api/wallets` (`routes/wallet.routes.js` + `controllers/wallet.controller.js`) — generates a secp256k1 EC key pair; returns the SPKI DER public key hex (used as the wallet address) and the raw 32-byte private key hex extracted via JWK export (suitable for client-side signing with `elliptic`)
+- ✅ `Transaction.signTransaction(signingKey)` — ECDSA signing of the transaction hash using Node's built-in `crypto.sign`
+- ✅ `Transaction.isValid()` — verifies the ECDSA signature by reconstructing the public key from `fromAddress`; **removed the `return true` bypass** that was previously skipping all validation
+- ✅ `Blockchain.addTransaction()` — rejects any transaction missing a valid signature
 
 **Frontend**
-- ✅ `src/components/Wallet.js` — new React component for wallet management
-  - Calls `/api/wallets` to generate keypairs
-  - Displays public key (wallet address) and live balance
-  - Stores private key in local component state only (never sent to server)
-- ✅ `src/components/Wallet.css` — styled wallet UI with gradient and responsive layout
-- ✅ Updated `TransactionForm.js` — signs transactions client-side before submission
+- ✅ `src/components/Wallet.js` + `src/components/Wallet.css` — new component that calls `POST /api/wallets`, displays the public key address and live balance, and stores the private key in local component state only (never sent to server)
+- ✅ `src/utils/cryptoUtils.js` — **rewritten** from Web Crypto API (P-256, incompatible with secp256k1) to use the `elliptic` library; `signTransaction` now accepts a `timestamp` parameter, double-hashes the transaction data to match Node's `crypto.verify` behaviour, and returns a DER-encoded ECDSA signature
+- ✅ `src/components/TransactionForm.js` — updated to accept a `wallet` prop; fixes `timestamp = Date.now()` before signing so both client hash and server hash use the same value; passes `signature` and `timestamp` to `addTransaction`
+- ✅ `src/api/blockchain.api.js` — `addTransaction` now includes `signature` and `timestamp` in the POST body; `generateWallet` added
+- ✅ `src/App.js` — added wallet state, renders `<Wallet onWalletSelect={setWallet} />`, and passes `wallet` prop down to `TransactionForm`
+- ✅ `controllers/transaction.controller.js` — reads `signature` and `timestamp` from `req.body`; validates that a signature is present; sets both on the `Transaction` instance before calling `blockchain.addTransaction()`
 
-**Security Notes**
+**New dependency**
+- `elliptic` — pure-JS secp256k1 implementation used for client-side transaction signing; required because the Web Crypto API does not support the secp256k1 curve
+
+**Security notes**
 - Private keys never leave the client
-- Transaction signatures validated on every add and mine
-- Reward transactions (mining) bypass signature requirement (fromAddress = null)
+- Transaction signatures validated on every `addTransaction` and `minePendingTransactions`
+- Mining reward transactions (`fromAddress === null`) bypass signature requirement by design
 
 ---
 
+### Task 2 — Blockchain Persistence
 
+Added automatic save/load of blockchain state to survive server restarts:
+
+**Backend**
+- ✅ `services/persistence.service.js` — three functions:
+  - `save(blockchain)` — async (`fs/promises`); serialises `chain` + `pendingTransactions` to `blockchain.json`; catches all I/O errors and logs them so the server never crashes
+  - `load()` — synchronous (`fs.readFileSync`); used once at module startup before requests arrive; returns `null` on missing file, corrupt JSON, or invalid structure
+  - `clear()` — async; deletes `blockchain.json`; silently ignores "file not found"
+- ✅ Updated `models/index.js`:
+  - Calls `load()` at startup; if a saved state exists, reconstructs proper `Block` and `Transaction` class instances (plain JSON objects lack prototype methods like `isValid()` and `calculateHash()`)
+  - Runs `isChainValid()` on the restored chain — falls back to a fresh chain if validation fails
+  - **Wraps `addTransaction` and `minePendingTransactions` on the singleton** so `save()` fires automatically after every mutation — persistence is wired here, not in controllers, keeping the controller layer clean
+- ✅ Comprehensive edge-case handling:
+  - File not found → start fresh, no crash
+  - Corrupt JSON → log warning, start fresh
+  - Invalid chain structure → log warning, start fresh
+  - `isChainValid()` fails on load → log warning, start fresh
+  - Any I/O error during save → log error, continue serving requests
+
+**Storage format** — `blockchain.json` in project root (already `.gitignore`d):
+```json
+{
+  "savedAt": 1716000000000,
+  "chain": [
+    {
+      "timestamp": 1716000000000,
+      "previousHash": "0",
+      "nonce": 42,
+      "hash": "00abc...",
+      "transactions": [
+        {
+          "fromAddress": null,
+          "toAddress": "3059...",
+          "amount": 100,
+          "timestamp": 1716000000000,
+          "signature": ""
+        }
+      ]
+    }
+  ],
+  "pendingTransactions": []
+}
+```
+`savedAt` is a Unix millisecond timestamp. `difficulty` and `miningReward` are not persisted — they are always read from `config/index.js` on startup.
+
+**Demo data**
+- Demo data seeding is **disabled** — it conflicted with the signature requirement (pre-seeded transactions have no valid signatures and would fail `isValid()`)
+- Users generate wallets and transactions manually via the UI
+
+---
+
+## Known Limitations & Trade-offs
+
+| Limitation | Reason | Mitigation |
+|---|---|---|
+| **Client-side signing only** | Private keys kept in browser, never sent to server for security | Users must manage their own key backup; no password recovery |
+| **JSON file persistence** | Simple, no external dependencies | Not suitable for high-frequency writes or distributed systems; performance degrades with large chains |
+| **No key rotation** | Simplified implementation per requirements | Use new wallet for security-critical applications |
+| **Single-threaded mining** | Proof-of-work blocks mining sequentially | Mining can block the event loop; use worker threads for production |
+| **In-memory state except persistence** | Blockchain lives in memory, only synced to disk on mutations | Server crash between saves loses transactions; no real-time replication |
+| **No transaction fees** | Simplified model | Mining reward is only income; introduces no economic incentives |
+| **Public-key addresses only** | No aliases or names | Users see long hex strings; UI truncates for readability |
+| **Synchronous load on startup** | `fs.readFileSync` used in `load()` for simplicity at module init | Acceptable since it runs once before the server accepts requests; save is fully async |
+
+---
 
 ## Troubleshooting
 
